@@ -1,6 +1,6 @@
 # Portfolio
 
-My personal site: five sentences, and up to 100,000 dots that turn into whatever you are reading about.
+My personal site: five short sections, and up to 100,000 dots that turn into whatever you are reading about.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="screenshots/dark.webp">
