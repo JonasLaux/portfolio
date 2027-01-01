@@ -1,0 +1,179 @@
+namespace portfolio
+
+// The drawing tools. A picture is a plain function that sprinkles dots onto simple shapes.
+// It runs twice: the first run only counts how much skin there is, the second spreads the dots evenly over it.
+// Up is negative, the ground is y = 0, and z comes towards you.
+
+@derive(Copy) pub struct Point { x: f32, y: f32, z: f32 }
+
+fn at(x: f32, y: f32, z: f32) -> Point { Point { x: x, y: y, z: z } }
+
+// One dot of a picture. `ride_x` and `ride_y` are the part that goes around with the big wheel.
+@derive(Copy) pub struct Spot { at: Point, ride_x: f32 = 0.0, ride_y: f32 = 0.0, size: f32 = 0.0, order: i64 = 0 }
+
+@derive(Copy) pub enum Axis { X, Y, Z }
+
+// Random numbers. The same seed always gives the same picture, which makes testing easy.
+@derive(Copy) pub struct Dice { state: u64 }
+
+@overflow(wrap)
+fn Dice.roll(mut d: Dice) -> f32 {
+    let s = d.state
+    s = s ^ (s << 13)
+    s = s ^ (s >> 7)
+    s = s ^ (s << 17)
+    d.state = s
+    (s >> 40).to_f32() / 16777216.0
+}
+
+fn Dice.between(mut d: Dice, low: f32, high: f32) -> f32 { low + d.roll() * (high - low) }
+
+fn Dice.angle(mut d: Dice) -> f32 { d.roll() * std.f32.TAU }
+
+fn Dice.side(mut d: Dice) -> f32 { if d.roll() < 0.5 { -1.0 } else { 1.0 } }
+
+// Where the next shapes land: moved, shrunk, leaning, riding the wheel, or hidden by the laptop.
+@derive(Copy) pub struct Place {
+    grow: f32 = 1.0
+    x: f32 = 0.0
+    y: f32 = 0.0
+    thin: f32 = 1.0
+    lean: f32 = 0.0
+    hinge_y: f32 = 0.0
+    hinge_z: f32 = 0.0
+    ride_x: f32 = 0.0
+    ride_y: f32 = 0.0
+    behind_laptop: bool = false
+}
+
+pub struct Ink {
+    dice: Dice
+    room: f32
+    counting: bool = true
+    skin: f32 = 0.0
+    place: Place = Place {}
+    spots: Vec<Spot> = []
+}
+
+// How many dots a shape with this much skin gets. None while counting.
+fn Ink.share(mut ink: Ink, skin: f32) -> u64 {
+    let wanted = skin * ink.place.thin
+    if ink.counting {
+        ink.skin = ink.skin + wanted
+        return 0
+    }
+    (wanted / ink.skin * ink.room).to_u64() + 1
+}
+
+fn Ink.dot(mut ink: Ink, x: f32, y: f32, z: f32) {
+    let p = ink.place
+    if p.behind_laptop && y > -126.0 && x.abs() < 104.0 { return }
+    let (sin, cos) = std.f32.sin_cos(p.lean)
+    let (up, out) = (y - p.hinge_y, z - p.hinge_z)
+    let spot = at(x * p.grow + p.x, (up * cos - out * sin + p.hinge_y) * p.grow + p.y, (up * sin + out * cos + p.hinge_z) * p.grow)
+    ink.spots.push(Spot { at: spot, ride_x: p.ride_x, ride_y: p.ride_y })
+}
+
+fn Ink.along(mut ink: Ink, axis: Axis, p: Point, a: f32, b: f32, far: f32) {
+    match axis {
+        .X => ink.dot(p.x + far, p.y + a, p.z + b),
+        .Y => ink.dot(p.x + a, p.y + far, p.z + b),
+        .Z => ink.dot(p.x + a, p.y + b, p.z + far),
+    }
+}
+
+fn Ink.tube(mut ink: Ink, axis: Axis, p: Point, r: f32, long: f32, dense: f32) {
+    for _ in 0..ink.share(std.f32.TAU * r * long * dense) {
+        let (sin, cos) = std.f32.sin_cos(ink.dice.angle())
+        let far = ink.dice.between(-0.5, 0.5) * long
+        ink.along(axis, p, r * cos, r * sin, far)
+    }
+}
+
+fn Ink.disc(mut ink: Ink, axis: Axis, p: Point, r: f32, dense: f32) {
+    for _ in 0..ink.share(std.f32.PI * r * r * dense) {
+        let (sin, cos) = std.f32.sin_cos(ink.dice.angle())
+        let q = r * ink.dice.roll().sqrt()
+        ink.along(axis, p, q * cos, q * sin, 0.0)
+    }
+}
+
+fn Ink.ball(mut ink: Ink, p: Point, r: f32, dense: f32) { ink.egg(p, at(r, r, r), dense) { _ => true } }
+
+// A stretched ball. `keep` says which parts of its skin to draw, seen from its middle.
+fn Ink.egg(mut ink: Ink, p: Point, size: Point, dense: f32, keep: Point -> bool) {
+    let skin = 4.19 * (size.x * size.y + size.y * size.z + size.x * size.z) * dense
+    for _ in 0..ink.share(skin) {
+        let d = on_ball(mut ink.dice)
+        while !keep(d) { d = on_ball(mut ink.dice) }
+        ink.dot(p.x + d.x * size.x, p.y + d.y * size.y, p.z + d.z * size.z)
+    }
+}
+
+fn on_ball(mut dice: Dice) -> Point {
+    let (sin, cos) = std.f32.sin_cos(dice.angle())
+    let y = dice.between(-1.0, 1.0)
+    let q = (1.0 - y * y).sqrt()
+    at(q * cos, y, q * sin)
+}
+
+fn Ink.block(mut ink: Ink, p: Point, size: Point, dense: f32) {
+    let (w, h, d) = (size.x / 2.0, size.y / 2.0, size.z / 2.0)
+    let (ends, tops, fronts) = (h * d, w * d, w * h)
+    for _ in 0..ink.share(8.0 * (ends + tops + fronts) * dense) {
+        let face = ink.dice.roll() * (ends + tops + fronts)
+        let side = ink.dice.side()
+        let (x, y, z) = (ink.dice.between(-w, w), ink.dice.between(-h, h), ink.dice.between(-d, d))
+        if face < ends { x = side * w } else if face < ends + tops { y = side * h } else { z = side * d }
+        ink.dot(p.x + x, p.y + y, p.z + z)
+    }
+}
+
+// The twelve edges of a block.
+fn Ink.edges(mut ink: Ink, p: Point, size: Point, r: f32, dense: f32) {
+    let (w, h, d) = (size.x / 2.0, size.y / 2.0, size.z / 2.0)
+    for a in [-1.0f32, 1.0f32] {
+        for b in [-1.0f32, 1.0f32] {
+            ink.rod(at(p.x - w, p.y + a * h, p.z + b * d), at(p.x + w, p.y + a * h, p.z + b * d), r, dense)
+            ink.rod(at(p.x + a * w, p.y - h, p.z + b * d), at(p.x + a * w, p.y + h, p.z + b * d), r, dense)
+            ink.rod(at(p.x + a * w, p.y + b * h, p.z - d), at(p.x + a * w, p.y + b * h, p.z + d), r, dense)
+        }
+    }
+}
+
+// A thin line between two points, a little fuzzy.
+fn Ink.rod(mut ink: Ink, from: Point, to: Point, r: f32, dense: f32) {
+    let long = std.f32.hypot(std.f32.hypot(to.x - from.x, to.y - from.y), to.z - from.z)
+    let fuzz = r * 0.8
+    for _ in 0..ink.share(std.f32.TAU * r * long * dense) {
+        let k = ink.dice.roll()
+        let (a, b, c) = (ink.dice.between(-fuzz, fuzz), ink.dice.between(-fuzz, fuzz), ink.dice.between(-fuzz, fuzz))
+        ink.dot(std.f32.lerp(from.x, to.x, k) + a, std.f32.lerp(from.y, to.y, k) + b, std.f32.lerp(from.z, to.z, k) + c)
+    }
+}
+
+// A thick tube between two points. It can get thinner towards the end.
+fn Ink.limb(mut ink: Ink, from: Point, to: Point, r: f32, end: f32, dense: f32) {
+    let (x, y, z) = (to.x - from.x, to.y - from.y, to.z - from.z)
+    let long = std.f32.hypot(std.f32.hypot(x, y), z)
+    let (a, b, c) = (x / long, y / long, z / long)
+    let flat = std.f32.hypot(a, c)
+    // Two directions that are square to the limb, so a circle can go around it.
+    let (u, v) = if flat > 0.0 { (c / flat, -a / flat) } else { (1.0f32, 0.0f32) }
+    for _ in 0..ink.share(std.f32.PI * (r + end) * long * dense) {
+        let t = ink.dice.roll().sqrt()
+        let far = if r > end { 1.0 - t } else { t }
+        let q = std.f32.lerp(r, end, far)
+        let (sin, cos) = std.f32.sin_cos(ink.dice.angle())
+        ink.dot(from.x + x * far + (u * cos + b * v * sin) * q, from.y + y * far + (c * u - a * v) * sin * q, from.z + z * far + (v * cos - b * u * sin) * q)
+    }
+}
+
+// A flat ring on the ground.
+fn Ink.ground(mut ink: Ink, wide: f32, deep: f32, z: f32, from: f32, skin: f32) {
+    for _ in 0..ink.share(skin) {
+        let (sin, cos) = std.f32.sin_cos(ink.dice.angle())
+        let q = ink.dice.between(from, 1.0).sqrt()
+        ink.dot(wide * q * cos, 0.0, z + deep * q * sin)
+    }
+}

@@ -1,0 +1,50 @@
+namespace portfolio
+
+// Your words live here. Each section is a few words and the picture the dots turn into.
+pub struct Section { picture: Picture, words: html.Html }
+
+// `url` is an `Option`: a thing may not have a link yet, and the page has to deal with that.
+pub struct Project { name: str, line: str, url: Option<str> = .None }
+
+pub fn my_name() -> str { "Jonas Laux" }
+
+pub fn my_summary() -> str { "Staff Engineer in Vienna, working on BobsledAI. By night I make things." }
+
+pub fn my_projects() -> Vec<Project> {
+    [
+        Project { name: "A watch face", line: " in GTA colours", url: .Some("https://github.com/JonasLaux/ocean-drive") },
+        Project { name: "ReBAC", line: " for Better Auth", url: .Some("https://github.com/JonasLaux/better-auth-rebac") },
+        Project { name: "Zu Tun", line: ", a Mac app for todos", url: .Some("https://github.com/JonasLaux/zu-tun") },
+        Project { name: "Pruefstand", line: ", a Mac app for code reviews", url: .Some("https://github.com/JonasLaux/pruefstand") },
+        Project { name: "This portfolio", line: "", url: .Some("https://github.com/JonasLaux/portfolio") },
+    ]
+}
+
+pub fn my_sections() -> Vec<Section> fails { html.Error } {
+    let projects = project_list(my_projects())?
+    [
+        // <s> is crossed out. The <i> bits of <ins> arrive one by one, the way a model types.
+        Section { picture: .Me, words: html.strict"""
+            <h1>I’m Jonas. Sometimes I <s>write code</s><ins><i> gen</i><i>erate</i><i> code</i></ins> to enhance my private&nbsp;life.</h1>
+            """? },
+        Section { picture: .Ship, words: html.strict"""
+            <p>By day I’m a Staff Engineer working on <a href="https://www.bobsled.com">BobsledAI</a>, and rethinking how software gets made now that agents can ship it.</p>
+            """? },
+        Section { picture: .Hacker, words: html.strict"""
+            <p>By night I make things:</p>
+            $projects
+            """? },
+        Section { picture: .Wheel, words: html.strict"""
+            <p>I live in Vienna with my wife, daughter and dog. I drum in a band, golf, run, lift and play video games. Never all on the same day.</p>
+            """? },
+        Section { picture: .Drop, words: html.strict"""
+            <p>Made in Vienna with <a href="https://github.com/anomalyco/blood">blood</a>.</p>
+            """? },
+    ]
+}
+
+pub fn my_contact() -> html.Html fails { html.Error } {
+    html.strict"""
+        Say hi at <a href="mailto:me@jonas-laux.com">me@jonas-laux.com</a>, or find me on <a href="https://github.com/JonasLaux">GitHub</a>, <a href="https://x.com/jlaux_dev">X</a>, <a href="https://www.linkedin.com/in/jonas-laux/">LinkedIn</a> and in <a href="https://jonaslaux.github.io/cv.pdf">my CV</a>.
+        """?
+}

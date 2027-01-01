@@ -1,0 +1,171 @@
+namespace portfolio
+
+// All the dots on the screen. Each one hangs on a spring that pulls it to its spot in the
+// current picture, so a new picture only has to hand out new spots.
+pub struct Sheet {
+    frame: Frame
+    dots: Vec<Dot>
+    dice: Dice
+    size: Size = Size { wide: 330.0, high: 330.0, turn: 1.0 }
+    empty: bool = true
+    zoom: f32 = 1.0
+    next_zoom: f32 = 1.0
+    shake: f32 = 0.0
+    turned: f32 = -2.4
+    spin: f32 = 0.0
+    nod: f32 = 0.0
+}
+
+// Where the picture goes, in pixels: beside the words, or above them on a phone.
+@derive(Copy) pub struct Frame { screen: f32, x: f32, y: f32, w: f32, h: f32 }
+
+fn Frame.fit(w: f32, h: f32) -> Frame {
+    if w <= 832.0 {
+        Frame { screen: w, x: w / 2.0, y: h * 0.29, w: w * 0.94, h: h * 0.42 }
+    } else {
+        Frame { screen: w, x: w * 0.745, y: h * 0.5, w: w * 0.47, h: h * 0.72 }
+    }
+}
+
+// Five numbers each: x, y, z and the two that ride the big wheel.
+pub struct Dot {
+    now: [f32; 5]
+    speed: [f32; 5]
+    goal: [f32; 5]
+    size: f32 = 0.0
+    next_size: f32 = 0.0
+    wait: f32 = 0.0
+    buzz: f32
+    buzz_speed: f32
+}
+
+// How far away the camera stands.
+fn camera(wide: f32) -> f32 { std.f32.max(760.0, wide * 1.7) }
+
+pub fn Sheet.new(w: f32, h: f32, seed: u64) -> Sheet {
+    let dice = Dice { state: seed | 1 }
+    let count = std.f32.clamp(w * h / 13.0, 28000.0, 100000.0).to_u64()
+    let dots: Vec<Dot> = Vec.with_capacity(count)
+    for _ in 0..count {
+        let start = [dice.between(-700.0, 700.0), dice.between(-700.0, 700.0), dice.between(-700.0, 700.0), 0.0, 0.0]
+        dots.push(Dot { now: start, speed: [0.0; 5], goal: [0.0; 5], buzz: dice.angle(), buzz_speed: dice.between(36.0, 64.0) })
+    }
+    Sheet { frame: Frame.fit(w, h), dots: dots, dice: dice }
+}
+
+// Hand out new spots. `way` is 1 when reading down the page and -1 when going back up.
+pub fn Sheet.show(mut s: Sheet, picture: Picture, way: f32, pixels: [u8], wide: u64, dark: bool) {
+    let count = s.dots.len()
+    let ink = Ink { dice: s.dice, room: count.to_f32() }
+    let size = if picture == .Me && pixels.len() > 0 {
+        portrait(pixels, wide, dark, mut ink)
+    } else {
+        let _ = sketch(picture, mut ink)
+        ink.counting = false
+        sketch(picture, mut ink)
+    }
+
+    // Exactly one spot per dot. Dots that are left over hide inside another one.
+    while ink.spots.len() < count {
+        let twin = ink.spots[(ink.dice.roll() * ink.spots.len().to_f32()).to_u64()]
+        ink.spots.push(Spot { size: 0.01, ..twin })
+    }
+    ink.spots.truncate(count)
+
+    // Left dots stay left, so they don't all cross the screen.
+    for spot in mut ink.spots { spot.order = (spot.at.x + spot.ride_x + ink.dice.between(-60.0, 60.0)).to_i64() }
+    ink.spots.sort_by { (a: Spot, b: Spot) -> Ordering => a.order.cmp(b.order) }
+
+    let (fill_w, fill_h) = if size.photo { (1.0f32, 1.02f32) } else { (0.88f32, 0.9f32) }
+    s.size = size
+    s.next_zoom = std.f32.min(std.f32.min(s.frame.w * fill_w / size.wide, s.frame.h * fill_h / size.high), 1.9)
+    for i in 0..count {
+        let spot = ink.spots[i]
+        s.dots[i].goal = [spot.at.x, spot.at.y, spot.at.z, spot.ride_x, spot.ride_y]
+        s.dots[i].next_size = if spot.size > 0.0 { spot.size * s.next_zoom } else { 1.45 }
+        s.dots[i].wait = if s.empty { ink.dice.between(0.0, 0.25) } else { i.to_f32() / count.to_f32() * 0.1 }
+    }
+    s.dice = ink.dice
+    if s.empty {
+        s.empty = false
+        s.zoom = s.next_zoom
+    } else {
+        s.kick(420.0)
+        s.spin = s.spin + way * 9.0
+    }
+}
+
+// A click: everything jumps, and turns towards the side that was hit.
+pub fn Sheet.hit(mut s: Sheet, x: f32) {
+    s.kick(500.0)
+    s.spin = s.spin + (x - s.frame.x) / s.frame.screen * 26.0
+}
+
+fn Sheet.kick(mut s: Sheet, force: f32) {
+    s.shake = 1.0
+    for i in 0..s.dots.len() {
+        for k in 0..3 { s.dots[i].speed[k] = s.dots[i].speed[k] + s.dice.between(-force, force) }
+    }
+}
+
+// Move everything by `dt` seconds and write four numbers per dot: x, y, size and strength.
+// `look_x` and `look_y` say where the mouse is, from -0.5 to 0.5. `still` is for people who asked for less motion.
+pub fn Sheet.draw(mut s: Sheet, time: f32, dt: f32, look_x: f32, look_y: f32, still: bool, mut out: [f32]) {
+    let photo = s.size.photo
+    let (far, wide, mid) = (camera(s.size.wide), s.size.wide, s.size.high / 2.0)
+    let calmer = std.f32.min(1.0, 560.0 / wide) * s.size.turn
+    s.shake = s.shake * std.f32.exp(dt * -5.0)
+    if still {
+        s.turned = if photo { 0.0 } else { calmer * -0.45 }
+        s.zoom = s.next_zoom
+    } else {
+        let aim = std.f32.sin(time * 0.45) * 0.4 + look_x * 1.3 - if photo { 0.0 } else { 0.35 }
+        s.spin = s.spin + ((aim * calmer - s.turned) * 40.0 - s.spin * 9.0) * dt
+        s.turned = s.turned + s.spin * dt
+        s.zoom = std.f32.lerp(s.zoom, s.next_zoom, std.f32.min(1.0, dt * 9.0))
+        s.nod = std.f32.lerp(s.nod, look_y * 0.35, std.f32.min(1.0, dt * 6.0))
+    }
+
+    let (turn_sin, turn_cos) = std.f32.sin_cos(s.turned)
+    let (nod_sin, nod_cos) = std.f32.sin_cos(if photo { s.nod * 0.5 } else { s.nod + 0.16 })
+    let (ride_sin, ride_cos) = std.f32.sin_cos(time * 0.35)
+    let (calm, wave) = if photo { (0.2f32, 0.35f32) } else { (0.7f32, 2.2f32) }
+    let solid = if photo { 1.0f32 } else { 0.6f32 }
+    let settle = if still { 1.0 } else { std.f32.min(1.0, dt * 10.0) }
+    let o: u64 = 0
+    for d in mut s.dots {
+        if still { d.now = d.goal } else { d.pull(dt) }
+        d.size = std.f32.lerp(d.size, d.next_size, settle)
+
+        // Ride the wheel, turn, nod, then make near things bigger.
+        let x = d.now[0] + d.now[3] * ride_cos - d.now[4] * ride_sin
+        let y = d.now[1] + d.now[3] * ride_sin + d.now[4] * ride_cos + mid
+        let z = d.now[2] * turn_cos - x * turn_sin
+        let depth = z * nod_cos + y * nod_sin
+        let near = far / (far - depth)
+        let zoom = s.zoom * near
+
+        // Every dot trembles a little, and now and then a wave runs through.
+        let pulse = std.f32.max(0.0, std.f32.sin(y * 0.02 - time * 3.2))
+        let amount = if still { 0.0 } else { calm + s.shake * 6.0 + std.f32.pow(pulse, 10.0) * wave }
+        let (buzz_sin, buzz_cos) = std.f32.sin_cos(d.buzz)
+
+        out[o] = s.frame.x + (x * turn_cos + d.now[2] * turn_sin) * zoom + buzz_sin * amount
+        out[o + 1] = s.frame.y + (y * nod_cos - z * nod_sin) * zoom + buzz_cos * amount
+        out[o + 2] = d.size * near
+        out[o + 3] = std.f32.clamp(solid + depth / (wide * 1.1), 0.16, 1.0)
+        o = o + 4
+    }
+}
+
+fn Dot.pull(mut d: Dot, dt: f32) {
+    d.buzz = (d.buzz + d.buzz_speed * dt) % std.f32.TAU
+    if d.wait > 0.0 {
+        d.wait = d.wait - dt
+        return
+    }
+    for k in 0..5 {
+        d.speed[k] = d.speed[k] + ((d.goal[k] - d.now[k]) * 150.0 - d.speed[k] * 18.5) * dt
+        d.now[k] = d.now[k] + d.speed[k] * dt
+    }
+}

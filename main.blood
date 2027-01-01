@@ -1,0 +1,86 @@
+namespace portfolio
+
+// Words in, HTML out. No `needs` in the signature, so this can't touch files or the network.
+// `fails { html.Error }` means it can go wrong, and every caller has to deal with that.
+pub fn page(name: str, summary: str, sections: [Section], contact: html.Html) -> str fails { html.Error } {
+    let rows: Vec<html.Html> = []
+    for s in sections {
+        // The number tells the browser which picture belongs to these words.
+        rows.push(html.strict"""
+            <section data-picture="${s.picture.number()}">${s.words}</section>
+            """?)
+    }
+
+    // Values dropped in with `$` are made safe for the exact spot they land in.
+    html.strict"""
+        <!DOCTYPE html>
+        <html lang="en">
+        <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="color-scheme" content="light dark">
+        <title>$name</title>
+        <meta name="description" content="$summary">
+        <meta name="theme-color" content="oklch(0.935 0.012 235)" media="(prefers-color-scheme: light)">
+        <meta name="theme-color" content="oklch(0.26 0.022 250)" media="(prefers-color-scheme: dark)">
+        <link rel="icon" href="data:,">
+        <link rel="stylesheet" href="style.css">
+        <script src="dots.js" defer></script>
+        </head>
+        <body>
+        <canvas aria-hidden="true"></canvas>
+        <main>$rows</main>
+        <footer>$contact</footer>
+        </body>
+        </html>
+        """?.into_str()
+}
+
+pub fn project_list(projects: [Project]) -> html.Html fails { html.Error } {
+    let items: Vec<html.Html> = []
+    for p in projects {
+        items.push(match p.url {
+            .Some(url) => html.strict"""
+                <li><a href="$url">${p.name}</a>${p.line}</li>
+                """?,
+            .None => html.strict"<li>${p.name}${p.line}</li>"?,
+        })
+    }
+    html.strict"<ul>$items</ul>"?
+}
+
+// `needs { std.sys.Fs }` is the only permission here: the file system.
+pub fn write_site() needs { std.sys.Fs } fails { std.sys.IoError, html.Error } {
+    let html_text = page(my_name(), my_summary(), my_sections()?, my_contact()?)?
+    std.sys.Fs.make_dir_all("dist")?
+    std.sys.write_text("dist/index.html", html_text)?
+    for file in std.sys.Fs.list("public")? {
+        let _ = std.sys.Fs.copy_file("public/${file.name}", "dist/${file.name}")?
+    }
+}
+
+// `provide` hands over the real computer. Only `main` and tests get to choose this.
+pub fn main() fails { std.sys.IoError, html.Error } {
+    provide { std.sys.Host } { write_site()? }
+}
+
+test "text can't break the page" {
+    let out = project_list([Project { name: "<b>", line: "x & y", url: .Some("https://example.com") }])?.into_str()
+    assert out.contains("&lt;b&gt;")
+    assert out.contains("x &amp; y")
+}
+
+test "a project without a link is plain text" {
+    assert project_list([Project { name: "Soon", line: "" }])?.into_str() == "<ul><li>Soon</li></ul>"
+}
+
+// Same `write_site`, but with a pretend file system that lives in memory.
+test "writes the page and copies public files" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("public")?
+        std.sys.write_text("public/style.css", "body {}")?
+        write_site()?
+        assert std.sys.Fs.read_text("dist/index.html")?.contains("Jonas Laux")
+        assert std.sys.Fs.read_text("dist/style.css")? == "body {}"
+    }
+}

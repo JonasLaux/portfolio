@@ -1,0 +1,266 @@
+namespace portfolio
+
+// The five pictures. The page writes the number into the HTML, and the browser hands it back to `show`.
+@derive(Copy, Eq) pub enum Picture { Me, Ship, Hacker, Wheel, Drop }
+
+pub fn Picture.number(p: Picture) -> u32 {
+    match p { .Me => 0, .Ship => 1, .Hacker => 2, .Wheel => 3, .Drop => 4 }
+}
+
+fn Picture.from_number(n: u32) -> Picture {
+    if n == 0 { .Me } else if n == 1 { .Ship } else if n == 2 { .Hacker } else if n == 3 { .Wheel } else { .Drop }
+}
+
+// How big a picture is, how far it turns from side to side, and if it is the photo.
+@derive(Copy) pub struct Size { wide: f32, high: f32, turn: f32, photo: bool = false }
+
+fn sketch(picture: Picture, mut ink: Ink) -> Size {
+    match picture {
+        .Ship => ship(mut ink),
+        .Hacker => hacker(mut ink),
+        .Wheel => wheel(mut ink),
+        .Me | .Drop => drop(mut ink),
+    }
+}
+
+// By day: a robot that ships. Literally.
+fn ship(mut ink: Ink) -> Size {
+    ink.place = Place { grow: 0.9, x: -26.0, y: -62.0, thin: 0.8 }
+    robot(mut ink)
+    ink.place = Place {}
+    for _ in 0..ink.share(74000.0) {
+        let t = ink.dice.roll()
+        hull(mut ink, t)
+    }
+    for _ in 0..ink.share(15000.0) { // the rim
+        let t = ink.dice.between(0.95, 1.0)
+        hull(mut ink, t)
+    }
+    ink.rod(at(112.0, -70.0, 0.0), at(112.0, -330.0, 0.0), 4.0, 3.0)
+    for _ in 0..ink.share(9000.0) { // the flag
+        let k = ink.dice.roll()
+        let wave = std.f32.sin(k * 6.0)
+        let y = ink.dice.between(-326.0, -280.0)
+        ink.dot(112.0 + 74.0 * k, y + wave * 5.0, wave * 8.0)
+    }
+    for _ in 0..ink.share(30000.0) { // the sea
+        let (x, z) = (ink.dice.between(-270.0, 270.0), ink.dice.between(-120.0, 120.0))
+        ink.dot(x, -26.0 + std.f32.sin(x * 0.045 + z * 0.03) * 9.0 + std.f32.sin(z * 0.06) * 5.0, z)
+    }
+    Size { wide: 590.0, high: 410.0, turn: 0.7 }
+}
+
+fn hull(mut ink: Ink, t: f32) {
+    let k = ink.dice.between(-1.0, 1.0)
+    let side = ink.dice.side()
+    ink.dot(k * (150.0 + 66.0 * t), -34.0 - t * (74.0 + 34.0 * k * k), side * (1.0 - k * k).sqrt() * (26.0 + 58.0 * t))
+}
+
+// Its legs are hidden in the boat, so it has none.
+fn robot(mut ink: Ink) {
+    ink.block(at(0.0, -252.0, 0.0), at(134.0, 98.0, 92.0), 0.55)
+    for _ in 0..ink.share(5000.0) { // the smile
+        let (sin, cos) = std.f32.sin_cos(ink.dice.between(0.64, 2.5))
+        let y = ink.dice.between(-1.5, 1.5)
+        ink.dot(30.0 * cos, -240.0 + 18.0 * sin + y, 48.0)
+    }
+    ink.rod(at(0.0, -301.0, 0.0), at(0.0, -332.0, 0.0), 3.0, 3.0)
+    ink.ball(at(0.0, -341.0, 0.0), 10.0, 4.0)
+    ink.tube(.Y, at(0.0, -196.0, 0.0), 18.0, 16.0, 2.0)
+    ink.block(at(0.0, -130.0, 0.0), at(152.0, 116.0, 84.0), 0.5)
+    for side in [-1.0f32, 1.0f32] {
+        ink.tube(.Z, at(side * 32.0, -258.0, 47.0), 19.0, 5.0, 6.0)
+        ink.disc(.Z, at(side * 32.0, -258.0, 49.0), 10.0, 6.0)
+        ink.tube(.X, at(side * 72.0, -252.0, 0.0), 15.0, 10.0, 3.0)
+        ink.ball(at(side * 90.0, -172.0, 0.0), 16.0, 2.0)
+        ink.tube(.Y, at(side * 96.0, -132.0, 0.0), 11.0, 68.0, 1.6)
+        ink.egg(at(side * 96.0, -88.0, 0.0), at(17.0, 17.0, 17.0), 2.0) { d => d.y < 0.35 }
+        ink.rod(at(-35.0, -142.0 + side * 22.0, 44.0), at(35.0, -142.0 + side * 22.0, 44.0), 0.6, 8.5)
+        ink.rod(at(side * 35.0, -164.0, 44.0), at(side * 35.0, -120.0, 44.0), 0.6, 13.5)
+    }
+    for i in 0..3 { ink.disc(.Z, at(-20.0 + i.to_f32() * 20.0, -142.0, 44.0), 6.0, 3.0 + i.to_f32() * 3.0) }
+}
+
+// By night: nobody in there, only two glasses full of code.
+fn hacker(mut ink: Ink) -> Size {
+    desk(mut ink)
+    moon(mut ink, -150.0, -318.0, 44.0)
+    star(mut ink, -196.0, -226.0, 6.0)
+    star(mut ink, 150.0, -352.0, 7.0)
+    star(mut ink, 186.0, -250.0, 5.0)
+    star(mut ink, -92.0, -378.0, 4.0)
+    hoodie(mut ink)
+    hood(mut ink)
+    for side in [-1.0f32, 1.0f32] {
+        let x = side * 24.0
+        ink.tube(.Z, at(x, -288.0, 42.0), 20.0, 5.0, 9.0)
+        for line in [(-10.0f32, 0.7f32, 0.4f32), (-3.0f32, 1.0f32, 1.0f32), (4.0f32, 0.55f32, 0.9f32), (11.0f32, 0.8f32, 0.2f32)] {
+            let w = (300.0 - line.0 * line.0).sqrt() * line.1
+            ink.rod(at(x - w, -288.0 + line.0, 42.0), at(x + w * line.2, -288.0 + line.0, 42.0), 1.5, 15.0)
+        }
+    }
+    ink.rod(at(-5.0, -291.0, 42.0), at(5.0, -291.0, 42.0), 2.0, 10.0)
+    Size { wide: 470.0, high: 400.0, turn: 0.75 }
+}
+
+fn desk(mut ink: Ink) {
+    ink.place = Place { lean: -0.2, hinge_y: -6.0, hinge_z: 92.0 } // the lid
+    for y in [-8.0f32, -134.0f32] { ink.rod(at(-102.0, y, 92.0), at(102.0, y, 92.0), 2.4, 9.0) }
+    for x in [-102.0f32, 102.0f32] { ink.rod(at(x, -8.0, 92.0), at(x, -134.0, 92.0), 2.4, 9.0) }
+    for _ in 0..ink.share(10796.0) {
+        let (x, y) = (ink.dice.between(-102.0, 102.0), ink.dice.between(-134.0, -8.0))
+        ink.dot(x, y, 92.0)
+    }
+    for _ in 0..ink.share(2600.0) { // the sticker, a drop of blood
+        let (x, y) = (ink.dice.between(-16.0, 16.0), ink.dice.between(-98.0, -46.0))
+        while !in_sticker(x, y) {
+            x = ink.dice.between(-16.0, 16.0)
+            y = ink.dice.between(-98.0, -46.0)
+        }
+        ink.dot(x, y, 94.0)
+    }
+    ink.place = Place {}
+    ink.block(at(0.0, -4.0, 36.0), at(206.0, 6.0, 108.0), 0.5)
+    ink.tube(.Y, at(158.0, -20.0, 62.0), 17.0, 38.0, 1.8) // the mug
+    ink.disc(.Y, at(158.0, -39.0, 62.0), 17.0, 1.2)
+    for _ in 0..ink.share(2400.0) {
+        let (sin, cos) = std.f32.sin_cos(ink.dice.between(-1.7, 1.7))
+        let (thick_sin, thick_cos) = std.f32.sin_cos(ink.dice.angle())
+        ink.dot(176.0 + 12.0 * cos + 2.0 * thick_cos, -21.0 + 11.0 * sin, 62.0 + 2.0 * thick_sin)
+    }
+    ink.ground(218.0, 109.0, 20.0, 0.9, 6500.0)
+}
+
+fn in_sticker(x: f32, y: f32) -> bool {
+    std.f32.hypot(x, y + 62.0) < 14.0 || (y < -62.0 && y > -96.0 && x.abs() < 13.0 * (y + 96.0) / 30.0)
+}
+
+// A full circle with a bite taken out.
+fn moon(mut ink: Ink, x: f32, y: f32, r: f32) {
+    for _ in 0..ink.share(std.f32.PI * r * r * 1.5) {
+        let (a, b) = (2.0f32, 2.0f32)
+        while std.f32.hypot(a, b) > 1.0 || std.f32.hypot(a + 0.42, b + 0.2) < 0.86 {
+            a = ink.dice.between(-1.0, 1.0)
+            b = ink.dice.between(-1.0, 1.0)
+        }
+        ink.dot(x + a * r, y + b * r, -130.0)
+    }
+}
+
+fn star(mut ink: Ink, x: f32, y: f32, r: f32) {
+    ink.rod(at(x - r, y, -130.0), at(x + r, y, -130.0), 1.0, 14.0)
+    ink.rod(at(x, y - r, -130.0), at(x, y + r, -130.0), 1.0, 14.0)
+}
+
+fn hoodie(mut ink: Ink) {
+    ink.place = Place { behind_laptop: true }
+    for _ in 0..ink.share(90000.0) {
+        let t = ink.dice.roll()
+        let wide = 44.0 + 92.0 * std.f32.pow(std.f32.sin(std.f32.min(1.0, t * 2.1) * std.f32.HALF_PI), 0.8)
+        let (sin, cos) = std.f32.sin_cos(ink.dice.angle())
+        ink.dot(wide * cos, -226.0 + t * 220.0, -44.0 + wide * 0.56 * sin)
+    }
+    for side in [-1.0f32, 1.0f32] { // the arms
+        ink.limb(at(side * 122.0, -158.0, -40.0), at(side * 152.0, -66.0, 4.0), 29.0, 25.0, 1.5)
+        ink.limb(at(side * 152.0, -66.0, 4.0), at(side * 112.0, -18.0, 52.0), 25.0, 17.0, 1.5)
+    }
+    ink.place = Place {}
+    for side in [-1.0f32, 1.0f32] { // the strings
+        ink.rod(at(side * 20.0, -206.0, 14.0), at(side * 23.0, -152.0, 32.0), 1.8, 12.0)
+        ink.ball(at(side * 23.0, -148.0, 33.0), 4.0, 9.0)
+    }
+}
+
+fn hood(mut ink: Ink) {
+    let (middle, size) = (at(0.0, -286.0, -28.0), at(74.0, 86.0, 72.0))
+    ink.egg(middle, size, 1.25) { d => // leave the face open, and a bit more at the back, so it stays dark in there
+        let (w, h) = if d.z < 0.0 { (0.766f32, 0.814f32) } else { (0.66f32, 0.74f32) }
+        std.f32.hypot(d.x / w, (d.y - 0.06) / h) > 1.0
+    }
+    for seam in [1.0f32, 1.09f32] {
+        for _ in 0..ink.share(11000.0) {
+            let (sin, cos) = std.f32.sin_cos(ink.dice.angle())
+            let (x, y) = (0.66 * seam * cos, 0.06 + 0.74 * seam * sin)
+            let z = std.f32.max(0.0, 1.0 - x * x - y * y).sqrt()
+            let (a, b, c) = (ink.dice.between(-1.6, 1.6), ink.dice.between(-1.6, 1.6), ink.dice.between(-1.6, 1.6))
+            ink.dot(middle.x + x * size.x * 1.02 + a, middle.y + y * size.y * 1.02 + b, middle.z + z * size.z * 1.02 + c)
+        }
+    }
+}
+
+// Home: Vienna's Riesenrad, and it turns.
+fn wheel(mut ink: Ink) -> Size {
+    let (r, hub) = (150.0f32, -200.0f32)
+    for z in [-19.0f32, 19.0f32] {
+        for _ in 0..ink.share(15000.0) { // the rim
+            let (k, q, d) = (ink.dice.angle(), ink.dice.between(r - 2.0, r + 2.0), ink.dice.between(-1.5, 1.5))
+            rider(mut ink, k, q, hub, z + d)
+        }
+        for _ in 0..ink.share(8000.0) { // the inner rim
+            let (k, q) = (ink.dice.angle(), ink.dice.between(r - 19.0, r - 17.0))
+            rider(mut ink, k, q, hub, z)
+        }
+        for _ in 0..ink.share(7000.0) { // the zigzag between them
+            let (i, t) = ((ink.dice.roll() * 60.0).to_u64(), ink.dice.roll())
+            let along = if i % 2 == 1 { t } else { 1.0 - t }
+            rider(mut ink, (i.to_f32() + along) / 60.0 * std.f32.TAU, r - 18.0 * t, hub, z)
+        }
+        for _ in 0..ink.share(15000.0) { // thirty spokes
+            let (i, q) = ((ink.dice.roll() * 30.0).to_u64(), ink.dice.between(0.0, r - 18.0))
+            rider(mut ink, i.to_f32() / 30.0 * std.f32.TAU, q, hub, z * (0.3 + 0.7 * q / r))
+        }
+    }
+    for i in 0..15 { // the cabins ride along but never tip over
+        let (sin, cos) = std.f32.sin_cos(i.to_f32() / 15.0 * std.f32.TAU)
+        ink.place = Place { ride_x: r * cos, ride_y: r * sin }
+        ink.block(at(0.0, hub + 7.0, 0.0), at(30.0, 20.0, 34.0), 1.1)
+        ink.edges(at(0.0, hub + 7.0, 0.0), at(30.0, 20.0, 34.0), 0.9, 11.0)
+        ink.block(at(0.0, hub - 5.0, 0.0), at(34.0, 4.0, 38.0), 2.4)
+        for x in [-5.0f32, 5.0f32] { ink.rod(at(x, hub, 17.0), at(x, hub + 10.0, 17.0), 0.8, 16.0) }
+    }
+    ink.place = Place {}
+    for z in [-1.0f32, 1.0f32] {
+        for x in [-92.0f32, 92.0f32] { ink.rod(at(0.0, hub, z * 30.0), at(x, 0.0, z * 46.0), 3.0, 1.0) }
+        for t in [0.45f32, 0.72f32] {
+            let (x, y, deep) = (92.0 * t, hub * (1.0 - t), z * (30.0 + 16.0 * t))
+            ink.rod(at(-x, y, deep), at(x, y, deep), 1.6, 0.7)
+        }
+    }
+    ink.rod(at(0.0, hub, -32.0), at(0.0, hub, 32.0), 5.0, 1.3)
+    ink.tube(.Z, at(0.0, hub, 0.0), 9.0, 60.0, 3.0)
+    ink.ground(168.0, 84.0, 0.0, 0.9, 7000.0)
+    Size { wide: 390.0, high: 384.0, turn: 0.8 }
+}
+
+fn rider(mut ink: Ink, k: f32, q: f32, hub: f32, z: f32) {
+    let (sin, cos) = std.f32.sin_cos(k)
+    ink.place = Place { ride_x: q * cos, ride_y: q * sin }
+    ink.dot(0.0, hub, z)
+    ink.place = Place {}
+}
+
+// The last line: what this page is written in.
+fn drop(mut ink: Ink) -> Size {
+    let r = 98.0f32
+    for _ in 0..ink.share(80000.0) {
+        let (a, q, k) = (0.0f32, 0.0f32, 0.0f32)
+        let found = false
+        while !found {
+            a = std.f32.acos(ink.dice.between(-1.0, 1.0))
+            q = 1.32 * r * std.f32.sin(a) * std.f32.pow(std.f32.sin(a / 2.0), 1.7)
+            k = ink.dice.angle()
+            let shine = std.f32.hypot((k - 2.15) / 0.34, (-30.0 - 145.0 * (1.0 + std.f32.cos(a)) + 118.0) / 44.0) < 1.0
+            found = ink.dice.roll() <= q / r && !shine
+        }
+        let (sin, cos) = std.f32.sin_cos(k)
+        ink.dot(q * cos, -30.0 - 145.0 * (1.0 + std.f32.cos(a)), q * sin)
+    }
+    for ring in [46.0f32, 96.0f32, 150.0f32] {
+        for _ in 0..ink.share(6667.0) {
+            let (sin, cos) = std.f32.sin_cos(ink.dice.angle())
+            let q = ring + ink.dice.between(-3.0, 3.0)
+            ink.dot(q * cos, 0.0, q * sin)
+        }
+    }
+    Size { wide: 330.0, high: 330.0, turn: 1.0 }
+}

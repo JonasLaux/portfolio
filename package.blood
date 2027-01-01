@@ -1,0 +1,7 @@
+Package {
+    name: "portfolio"
+    version: "0.1.0"
+    entry: "portfolio.main"
+    deps: [Dep { name: "html", source: .Blood }]
+    ffi: Ffi { symbols: ["dots_*"] } // the names the browser may call
+}

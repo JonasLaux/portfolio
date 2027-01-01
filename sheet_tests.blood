@@ -1,0 +1,36 @@
+namespace portfolio
+
+// Every picture has to give every dot a real place on the screen.
+test "every picture lands on the screen" {
+    for picture in [Picture.Me, Picture.Ship, Picture.Hacker, Picture.Wheel, Picture.Drop] {
+        assert Picture.from_number(picture.number()) == picture
+        let sheet = Sheet.new(390.0, 844.0, 7)
+        sheet.show(picture, 1.0, [], 0, false)
+        for d in drawn(mut sheet) {
+            assert d.0 > 0.0 && d.0 < 390.0 && d.1 > 0.0 && d.1 < 844.0
+            assert d.2 > 0.0 && d.3 > 0.0 && d.3 <= 1.0
+        }
+    }
+}
+
+// A photo that is black on the left and white on the right: a light page needs dots on the left
+// only, a dark page on the right only.
+test "the photo turns into dots on the right side" {
+    for dark in [false, true] {
+        let pixels: Vec<u8> = []
+        for i in 0u64..5000 {
+            let tone = if i % 100 < 50 { 0u8 } else { 255u8 }
+            for v in [tone, tone, tone, 128u8] { pixels.push(v) }
+        }
+        let sheet = Sheet.new(1440.0, 900.0, 7)
+        sheet.show(.Me, 1.0, pixels, 100, dark)
+        let middle = sheet.frame.x
+        for d in drawn(mut sheet) { assert if dark { d.0 > middle - 9.0 } else { d.0 < middle + 9.0 } }
+    }
+}
+
+fn drawn(mut sheet: Sheet) -> Vec<(f32, f32, f32, f32)> {
+    let out: Vec<f32> = Vec.filled(sheet.dots.len() * 4, 0.0f32)
+    sheet.draw(0.0, 0.016, 0.0, 0.0, true, mut out)
+    [(out[i * 4], out[i * 4 + 1], out[i * 4 + 2], out[i * 4 + 3]) for i in 0..sheet.dots.len()]
+}

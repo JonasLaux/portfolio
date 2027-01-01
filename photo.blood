@@ -1,0 +1,59 @@
+namespace portfolio
+
+// The portrait: a photo turned into dots. The page is the paper, so a light page gets
+// dark dots for the dark parts, and a dark page gets light dots for the light parts.
+// `pixels` holds four numbers per pixel: red, green, blue and how near that spot is.
+fn portrait(pixels: [u8], wide: u64, dark: bool, mut ink: Ink) -> Size {
+    let high = pixels.len() / 4 / wide
+    let (w, h) = (wide.to_f32(), high.to_f32())
+    let ink_at = [ink_needed(pixels, i * 4, dark) for i in 0..wide * high]
+
+    // The dots sit almost evenly. Their size does the shading.
+    let cover = 0.0f32
+    for v in ink_at { cover = cover + std.f32.pow(v, 0.4) }
+    let gap = (cover / (ink.room * 0.97)).sqrt()
+    let (columns, rows) = ((w / gap).to_u64(), (h / gap).to_u64())
+
+    // Row by row: dot or no dot? What was rounded away is handed on to the neighbours.
+    let here: Vec<f32> = Vec.filled(columns + 2, 0.0f32)
+    let below: Vec<f32> = Vec.filled(columns + 2, 0.0f32)
+    for row in 0..rows {
+        for step in 1..=columns {
+            let forward = row % 2 == 0
+            let c = if forward { step } else { columns + 1 - step }
+            let (next, last) = if forward { (c + 1, c - 1) } else { (c - 1, c + 1) }
+            let (x, y) = (c.to_f32() - 0.5, row.to_f32() + 0.5)
+            let wanted = std.f32.pow(ink_at[pixel_at(x * gap, y * gap, wide, high)], 0.4)
+            if wanted == 0.0 { continue }
+            let tone = wanted + here[c]
+            let rest = if tone > 0.5 { tone - 1.0 } else { tone }
+            here[next] = here[next] + rest * 7.0 / 16.0
+            below[last] = below[last] + rest * 3.0 / 16.0
+            below[c] = below[c] + rest * 5.0 / 16.0
+            below[next] = below[next] + rest / 16.0
+            if tone > 0.5 {
+                let (px, py) = ((x + ink.dice.between(-0.22, 0.22)) * gap, (y + ink.dice.between(-0.22, 0.22)) * gap)
+                let spot = pixel_at(px, py, wide, high)
+                // Near things come forward, but from the front it is still exactly the photo.
+                let z = (pixels[spot * 4 + 3].to_f32() / 255.0 - 0.5) * 180.0 - 30.0
+                let flat = 1.0 - z / camera(w)
+                let shade = ink_at[spot]
+                let size = gap * (1.13 + 0.3 * shade * shade) * std.f32.pow(shade, 0.3)
+                ink.spots.push(Spot { at: at((px - w / 2.0) * flat, (py - h / 2.0) * flat - h / 2.0, z), size: size })
+            }
+        }
+        std.mem.swap(mut here, mut below)
+        for v in mut below { v = 0.0 }
+    }
+    Size { wide: w, high: h, turn: 0.36, photo: true }
+}
+
+fn pixel_at(x: f32, y: f32, wide: u64, high: u64) -> u64 {
+    std.num.min(y.to_u64(), high - 1) * wide + std.num.min(x.to_u64(), wide - 1)
+}
+
+fn ink_needed(pixels: [u8], i: u64, dark: bool) -> f32 {
+    let light = (pixels[i].to_f32() * 0.34 + pixels[i + 1].to_f32() * 0.5 + pixels[i + 2].to_f32() * 0.16) / 255.0
+    let ink = if dark { (std.f32.pow(light, 1.75) - 0.02) / 0.82 } else { (0.86 - light) / 0.78 }
+    std.f32.clamp(ink, 0.0, 1.0)
+}

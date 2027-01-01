@@ -1,0 +1,28 @@
+namespace portfolio
+
+// What the browser may call. `@export` puts a function into `dots.wasm`, the format browsers run
+// next to JavaScript. The browser only ever holds a number that stands for the sheet.
+
+@export("dots_open")
+pub fn dots_open(w: f32, h: f32, seed: u64) -> u64 { std.hot.box_new(Sheet.new(w, h, seed)) }
+
+@export("dots_count")
+pub fn dots_count(sheet: u64) -> u32 { std.hot.with_box_mut<Sheet, u32>(sheet) { s => s.dots.len().to_u32() } }
+
+@export("dots_show")
+pub fn dots_show(sheet: u64, picture: u32, way: f32, pixels: [u8], wide: u32, dark: bool) {
+    std.hot.with_box_mut<Sheet, ()>(sheet) { s => s.show(Picture.from_number(picture), way, pixels, wide.to_u64(), dark) }
+}
+
+@export("dots_hit")
+pub fn dots_hit(sheet: u64, x: f32) { std.hot.with_box_mut<Sheet, ()>(sheet) { s => s.hit(x) } }
+
+@export("dots_draw")
+pub fn dots_draw(sheet: u64, time: f32, dt: f32, look_x: f32, look_y: f32, still: bool, mut out: [f32]) {
+    let s = std.hot.box_take<Sheet>(sheet) // taken out and put back: `out` can't be written from inside a `{ s => .. }`
+    s.draw(time, dt, look_x, look_y, still, mut out)
+    std.hot.box_put(sheet, move s)
+}
+
+@export("dots_close")
+pub fn dots_close(sheet: u64) { std.hot.box_drop<Sheet>(sheet) }

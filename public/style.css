@@ -1,0 +1,49 @@
+@font-face {
+  font-family: "Familjen Grotesk";
+  font-weight: 400 600;
+  font-display: block;
+  src: url("familjen-grotesk-latin.woff2") format("woff2");
+}
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(oklch(0.935 0.012 235), oklch(0.26 0.022 250));
+  --ink: light-dark(oklch(0.33 0.035 250), oklch(0.89 0.014 235));
+  --quiet: light-dark(oklch(0.5 0.03 250), oklch(0.7 0.02 240));
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --pad: clamp(1.25rem, 4vw, 4rem);
+}
+* { box-sizing: border-box; margin: 0; }
+body { font: 400 1.125rem/1.4 "Familjen Grotesk", sans-serif; background: var(--bg); color: var(--ink); -webkit-font-smoothing: antialiased; }
+a:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; border-radius: 3px; }
+
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+main { position: relative; width: min(48vw, 46rem); padding: 38svh 0 46svh var(--pad); font-size: clamp(1.75rem, 0.9rem + 1.9vw, 2.75rem); line-height: 1.18; letter-spacing: -0.025em; }
+main > * { text-wrap: pretty; transition: opacity 240ms var(--ease-out); }
+main > * + * { margin-top: 20svh; }
+main:has(.lit) > :not(.lit) { opacity: 0.3; } /* without JavaScript nothing is lit, so nothing is dimmed */
+ul { margin-top: 0.3em; padding-left: 0.85em; }
+li::marker { color: var(--quiet); }
+/* A dotted line is a link. Nothing else has a line. */
+a { color: inherit; white-space: nowrap; text-decoration: underline dotted 0.09em var(--quiet); text-underline-offset: 0.18em; transition: text-decoration-color 160ms ease; }
+@media (hover: hover) { a:hover { text-decoration-color: var(--ink); } }
+html { scroll-padding-bottom: 5rem; }
+footer { position: fixed; inset: auto auto 0 0; width: min(48vw, 46rem); padding: 1rem 0 1.5rem var(--pad); background: var(--bg); color: var(--quiet); box-shadow: 0 -1rem 1rem var(--bg); } /* text fades out behind it instead of being cut */
+footer a { color: var(--ink); padding: 0.6rem 0.2rem; margin-inline: -0.2rem; }
+/* The joke: "write code" is crossed out, then the new words arrive in bits, the way a model types. */
+s { text-decoration: none; background: linear-gradient(currentColor, currentColor) 0 58% / 100% 0.07em no-repeat; opacity: 0.6; white-space: nowrap; transition: background-size 280ms var(--ease-in-out), opacity 280ms ease; }
+ins, ins i { text-decoration: none; font-style: normal; }
+.typing s { background-size: 0 0.07em; opacity: 1; }
+ins i[hidden] { display: none; }
+h1 { font: inherit; text-wrap: wrap; }
+@media (max-width: 52rem) {
+  main { width: auto; padding: 60svh var(--pad) 26svh; font-size: 1.75rem; }
+  main > * + * { margin-top: 26svh; }
+  main > :nth-child(2) { margin-top: 8svh; } /* shows on the first screen that there is more */
+  main:has(.lit) > .past { opacity: 0; pointer-events: none; } /* or its invisible links would catch taps on the picture */
+  main > .lit { background: var(--bg); box-shadow: 0 0 1rem 1rem var(--bg); } /* stays readable while it slides over the picture */
+  footer { width: 100%; padding: 0.5rem var(--pad) 0.75rem; line-height: 1.8; }
+  footer a { padding-block: 0.25rem; } /* as tall as a line, so links never cover each other */
+}
+@media (prefers-reduced-motion: reduce) { main > * { transition: none; } }
+@media (max-width: 340px) { main { font-size: 1.5rem; } ul { font-size: 0.83em; } footer { font-size: 1rem; } }
