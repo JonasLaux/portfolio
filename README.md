@@ -1,10 +1,10 @@
 # Portfolio
 
-My personal site: five short sections, and up to 100,000 dots that turn into whatever you are reading about.
+My personal site. Thousands of dots turn into whatever you are reading about.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="screenshots/dark.webp">
-  <img src="screenshots/light.webp" alt="The first section: a sentence on the left, a portrait made of dots on the right">
+  <img src="screenshots/light.webp" alt="Words on the left, a picture made of dots on the right">
 </picture>
 
 It is written in [Blood](https://github.com/anomalyco/blood), a language I'm learning. Blood writes the HTML, and it also draws and moves the dots in the browser, compiled to WebAssembly. A small JavaScript file passes in the mouse and scroll position and puts the dots on the screen.
@@ -17,7 +17,7 @@ It is written in [Blood](https://github.com/anomalyco/blood), a language I'm lea
 | `main.blood` | Turns them into a page |
 | `pictures.blood`, `ink.blood` | The pictures, and the shapes they are made of |
 | `photo.blood` | Turns a photo into dots |
-| `sheet.blood` | Moves every dot, 60 times a second |
+| `sheet.blood` | Moves the dots |
 | `browser.blood`, `public/dots.js` | Where Blood and the browser meet |
 
 ## Run it
