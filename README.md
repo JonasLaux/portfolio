@@ -1,6 +1,6 @@
 # Portfolio
 
-My personal site. Thousands of dots turn into whatever you are reading about.
+My personal site, live at [jonas-laux.com](https://jonas-laux.com). Thousands of dots turn into whatever you are reading about.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="screenshots/dark.webp">
